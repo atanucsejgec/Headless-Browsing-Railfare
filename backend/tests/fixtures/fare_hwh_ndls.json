@@ -1,0 +1,34 @@
+{
+ "src": "HWH",
+ "dest": "NDLS",
+ "rows": [
+  [
+   "Get Fare From: \nHOWRAH JN\nBANDEL JN\nBARDDHAMAN JN\nDURGAPUR\nASANSOL JN\nCHITTARANJAN\nMADHUPUR JN\nJASIDIH JN\nJHAJHA\nKIUL JN\nBAKHTIYARPUR JN\nPATNA JN\nARA JN\nBUXAR\nPT DEEN DAYAL UPADHYAY JN\nMIRZAPUR\nSUBEDARGANJ\nGOVINDPURI\nTUNDLA JN\nALIGARH JN\nGHAZIABAD\nNEW DELHI\n To: \nHOWRAH JN\nBANDEL JN\nBARDDHAMAN JN\nDURGAPUR\nASANSOL JN\nCHITTARANJAN\nMADHUPUR JN\nJASIDIH JN\nJHAJHA\nKIUL JN\nBAKHTIYARPUR JN\nPATNA JN\nARA JN\nBUXAR\nPT DEEN DAYAL UPADHYAY JN\nMIRZAPUR\nSUBEDARGANJ\nGOVINDPURI\nTUNDLA JN\nALIGARH JN\nGHAZIABAD\nNEW DELHI",
+   "Report Error in Fare"
+  ],
+  [
+   "0 Adult\n1 Adult\n2 Adult\n3 Adult\n4 Adult\n5 Adult\n6 Adult",
+   "0 Child\n1 Child\n2 Child\n3 Child\n4 Child\n5 Child\n6 Child",
+   "Distance: 1541 Kms.",
+   "Currency: \nINR\nUSD\nAUD\nGBP\nEUR\nCNY\nJPY\nTHB",
+   "Quota: \nGeneral\nTatkal"
+  ],
+  [
+   "0 Sr. Adult Male\n1 Sr. Adult Male\n2 Sr. Adult Male\n3 Sr. Adult Male\n4 Sr. Adult Male\n5 Sr. Adult Male\n6 Sr. Adult Male",
+   "3A\tSL\tGN\n₹ 1690\t₹ 635\t₹ 370"
+  ],
+  [
+   "3A",
+   "SL",
+   "GN"
+  ],
+  [
+   "₹ 1690",
+   "₹ 635",
+   "₹ 370"
+  ],
+  [
+   "0 Sr. Adult Female\n1 Sr. Adult Female\n2 Sr. Adult Female\n3 Sr. Adult Female\n4 Sr. Adult Female\n5 Sr. Adult Female\n6 Sr. Adult Female"
+  ]
+ ]
+}

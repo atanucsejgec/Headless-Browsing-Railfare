@@ -1,0 +1,30 @@
+{
+ "src": "BNJ",
+ "dest": "MJT",
+ "rows": [
+  [
+   "Get Fare From: \nBANGAON JN\nCHANDPARA\nTHAKURNAGAR\nGOBARDANGA\nMACHHALANDAPUR\nHABRA\nASHOKNAGAR ROAD\nGUMA\nBIRA\nDATTAPUKUR\nBAMANGACCHI\nBARASAT\nMADHYAMGRAM\nBIRATI\nDUM DUM CANT\nDUM DUM\nPATIPUKUR\nKOLKATA\nTALA\nBAGH BAZAR\nSOVABAZAR AHIRITOLA\nBARRA BAZAR\nBENOY BADAL DINESH BAG\nEDEN GARDEN\nPRINCEPGHAT\nKHIDIRPUR\nRE MOUNT ROAD\nMAJERHAT\n To: \nBANGAON JN\nCHANDPARA\nTHAKURNAGAR\nGOBARDANGA\nMACHHALANDAPUR\nHABRA\nASHOKNAGAR ROAD\nGUMA\nBIRA\nDATTAPUKUR\nBAMANGACCHI\nBARASAT\nMADHYAMGRAM\nBIRATI\nDUM DUM CANT\nDUM DUM\nPATIPUKUR\nKOLKATA\nTALA\nBAGH BAZAR\nSOVABAZAR AHIRITOLA\nBARRA BAZAR\nBENOY BADAL DINESH BAG\nEDEN GARDEN\nPRINCEPGHAT\nKHIDIRPUR\nRE MOUNT ROAD\nMAJERHAT",
+   "Report Error in Fare"
+  ],
+  [
+   "0 Adult\n1 Adult\n2 Adult\n3 Adult\n4 Adult\n5 Adult\n6 Adult",
+   "0 Child\n1 Child\n2 Child\n3 Child\n4 Child\n5 Child\n6 Child",
+   "Distance: 88 Kms.",
+   "Currency: \nINR\nUSD\nAUD\nGBP\nEUR\nCNY\nJPY\nTHB",
+   "Quota: \nGeneral\nTatkal"
+  ],
+  [
+   "0 Sr. Adult Male\n1 Sr. Adult Male\n2 Sr. Adult Male\n3 Sr. Adult Male\n4 Sr. Adult Male\n5 Sr. Adult Male\n6 Sr. Adult Male",
+   "GN\n₹ 25"
+  ],
+  [
+   "GN"
+  ],
+  [
+   "₹ 25"
+  ],
+  [
+   "0 Sr. Adult Female\n1 Sr. Adult Female\n2 Sr. Adult Female\n3 Sr. Adult Female\n4 Sr. Adult Female\n5 Sr. Adult Female\n6 Sr. Adult Female"
+  ]
+ ]
+}
