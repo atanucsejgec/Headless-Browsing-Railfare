@@ -1,7 +1,7 @@
 import json
 import re
 
-from app.parsing import class_label, parse_amount, parse_fare_table, parse_train_json, train_slug, trains_url
+from app.parsing import class_label, parse_amount, parse_fare_table, parse_train_json, parse_via, train_slug, trains_url
 from app.stations import Station
 
 
@@ -59,3 +59,21 @@ def test_slug_and_url():
 
 def test_slug_strips_punctuation():
     assert train_slug(Station("SNHT", "SANHATI H.")) == "Sanhati-H-SNHT"
+
+
+def test_via_lists_stops_between_from_and_to(fixture_text):
+    stops = json.loads(fixture_text("stops_bnj_sdah_33812.json"))
+    via = parse_via(stops, "BNJ", "SDAH")
+    assert len(via) == 21
+    assert via[0] == {"code": "CDP", "name": "CHANDPARA"}
+    assert via[-1]["code"] not in ("BNJ", "SDAH")
+
+
+def test_via_for_part_of_the_route(fixture_text):
+    stops = json.loads(fixture_text("stops_bnj_sdah_33812.json"))
+    assert parse_via(stops, "BNJ", "TKNR") == [{"code": "CDP", "name": "CHANDPARA"}]
+
+
+def test_via_unknown_station_is_empty(fixture_text):
+    stops = json.loads(fixture_text("stops_bnj_sdah_33812.json"))
+    assert parse_via(stops, "BNJ", "ZZZ") == []

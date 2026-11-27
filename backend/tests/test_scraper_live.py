@@ -33,6 +33,7 @@ async def test_fare_local_train(scraper):
     assert {"class": "GN", "label": "General", "amount": 20} in fare["fares"]
     assert fare["distanceKm"] == 79
     assert fare["currency"] == "INR"
+    assert fare["via"][0] == {"code": "CDP", "name": "CHANDPARA"}
 
 
 async def test_fare_uses_requested_destination_not_train_terminus(scraper):

@@ -20,7 +20,7 @@ from playwright.async_api import Browser, Page, Playwright, async_playwright
 from playwright.async_api import Error as PlaywrightError
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 
-from app.parsing import parse_fare_table, parse_train_json, trains_url
+from app.parsing import parse_fare_table, parse_train_json, parse_via, trains_url
 from app.stations import Station
 
 log = logging.getLogger(__name__)
@@ -35,6 +35,10 @@ READ_FARE_TABLE_JS = """() => {
   const table = document.querySelector('select[name=src]').closest('table');
   return [...table.querySelectorAll('tr')].map(r => [...r.cells].map(c => c.innerText.trim()));
 }"""
+
+# Runs inside the page: every stop of the train, from the "From" dropdown.
+READ_STOPS_JS = """() => [...document.querySelectorAll('select[name=src] option')]
+  .map(o => ({code: o.value, name: o.textContent.trim()}))"""
 
 
 class ScrapeError(Exception):
@@ -141,10 +145,12 @@ class Scraper:
             distance, fares = parse_fare_table(await page.evaluate(READ_FARE_TABLE_JS))
             if not fares:
                 raise ScrapeError("fare table found but no prices in it")
+            via = parse_via(await page.evaluate(READ_STOPS_JS), src.code, dst.code)
             return {
                 "train": {"number": train["num"], "name": train["name"]},
                 "distanceKm": distance,
                 "fares": fares,
+                "via": via,
                 "currency": "INR",
             }
 

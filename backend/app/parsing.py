@@ -96,3 +96,18 @@ def train_slug(station: Station) -> str:
 
 def trains_url(src: Station, dst: Station) -> str:
     return f"{BASE_URL}/trains/{train_slug(src)}-to-{train_slug(dst)}"
+
+
+def parse_via(stops: list[dict], from_code: str, to_code: str) -> list[dict]:
+    """Stops strictly between from and to, in travel order.
+
+    `stops` is the train's full stop list as read from the fare calculator's
+    "From" dropdown: [{"code": "BNJ", "name": "BANGAON JN"}, ...].
+    """
+    codes = [s["code"] for s in stops]
+    if from_code not in codes or to_code not in codes:
+        return []
+    i, j = codes.index(from_code), codes.index(to_code)
+    if i >= j:
+        return []
+    return [{"code": s["code"], "name": s["name"]} for s in stops[i + 1 : j]]

@@ -28,7 +28,8 @@ READ_FARE_TABLE = """() => {
   return {
     src: document.querySelector('select[name=src]').value,
     dest: document.querySelector('select[name=dest]').value,
-    rows: [...t.querySelectorAll('tr')].map(r => [...r.cells].map(c => c.innerText.trim()))
+    rows: [...t.querySelectorAll('tr')].map(r => [...r.cells].map(c => c.innerText.trim())),
+    stops: [...document.querySelectorAll('select[name=src] option')].map(o => ({code: o.value, name: o.textContent.trim()}))
   };
 }"""
 
