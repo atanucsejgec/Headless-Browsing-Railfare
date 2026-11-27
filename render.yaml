@@ -1,0 +1,13 @@
+# Render Blueprint: in the Render dashboard choose New -> Blueprint and pick this repo.
+services:
+  - type: web
+    name: railway-fare-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: API_KEY
+        sync: false   # Render asks you for the value; it is never stored in git
