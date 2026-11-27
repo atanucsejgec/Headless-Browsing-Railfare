@@ -77,3 +77,9 @@ def test_via_for_part_of_the_route(fixture_text):
 def test_via_unknown_station_is_empty(fixture_text):
     stops = json.loads(fixture_text("stops_bnj_sdah_33812.json"))
     assert parse_via(stops, "BNJ", "ZZZ") == []
+
+
+def test_class_without_price_is_skipped_not_crashing():
+    rows = [["1A", "2A", "3A"], ["₹ 4,690", "₹ -", "₹ 1,690"]]
+    _, fares = parse_fare_table(rows)
+    assert [f["class"] for f in fares] == ["1A", "3A"]

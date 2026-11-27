@@ -156,3 +156,11 @@ def test_fare_is_cached(make_client):
         client.get("/fare?from=BNJ&to=SDAH&train=33812", headers=KEY)
         client.get("/fare?from=bnj&to=sdah&train=33812", headers=KEY)
     assert scraper.fare_calls == 1
+
+
+def test_unexpected_scraper_error_is_502_json(make_client):
+    client, _ = make_client(FakeScraper(error=RuntimeError("boom")))
+    with client:
+        r = client.get("/trains?from=BNJ&to=SDAH", headers=KEY)
+    assert r.status_code == 502
+    assert r.json()["error"] == "scrape_failed"

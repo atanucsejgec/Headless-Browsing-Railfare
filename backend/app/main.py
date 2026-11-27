@@ -89,6 +89,9 @@ def create_app(scraper=None, stations: StationStore | None = None) -> FastAPI:
         except ScrapeError as e:
             log.warning("scrape failed: %s", e)
             raise ApiError(502, "scrape_failed", "Could not read data from etrain.info") from e
+        except Exception as e:  # anything unexpected still answers with our JSON error shape
+            log.exception("unexpected scraper failure")
+            raise ApiError(502, "scrape_failed", "Could not read data from etrain.info") from e
 
     @app.get("/health")
     async def health():

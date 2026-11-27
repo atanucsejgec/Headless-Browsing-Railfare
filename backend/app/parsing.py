@@ -64,10 +64,12 @@ def parse_fare_table(rows: list[list[str]]) -> tuple[int | None, list[dict]]:
             and all(_CLASS_CODE.match(c) for c in codes)
             and all(p.startswith("₹") for p in prices)
         ):
-            fares = [
-                {"class": c, "label": class_label(c), "amount": parse_amount(p)}
-                for c, p in zip(codes, prices)
-            ]
+            for c, p in zip(codes, prices):
+                try:
+                    amount = parse_amount(p)
+                except ValueError:
+                    continue  # e.g. "₹ -": class not sold on this segment
+                fares.append({"class": c, "label": class_label(c), "amount": amount})
             break
     return distance, fares
 

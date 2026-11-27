@@ -26,6 +26,8 @@ from app.stations import Station
 log = logging.getLogger(__name__)
 
 PAGE_TIMEOUT_MS = 20_000
+TOTAL_TIMEOUT_S = 45  # whole request, including waiting for a free tab; under the app's 60 s
+NO_TRAINS_TEXT = "No matching trains found"
 MAX_PARALLEL_PAGES = 2  # Render free plan has ~512 MB RAM
 BLOCKED_TYPES = {"image", "font", "media"}
 BLOCKED_HOSTS = ("google-analytics.com", "googletagmanager.com", "doubleclick.net", "googlesyndication.com")
@@ -34,6 +36,18 @@ BLOCKED_HOSTS = ("google-analytics.com", "googletagmanager.com", "doubleclick.ne
 READ_FARE_TABLE_JS = """() => {
   const table = document.querySelector('select[name=src]').closest('table');
   return [...table.querySelectorAll('tr')].map(r => [...r.cells].map(c => c.innerText.trim()));
+}"""
+
+# Runs inside the page: true once the train table, or etrain's "no trains" message, is shown.
+TRAINS_READY_JS = """noTrains => !!document.querySelector('tr[data-train]') || document.body.innerText.includes(noTrains)"""
+
+# Runs inside the page: true once the fare table shows prices for the stations we selected.
+# Changing a dropdown makes etrain fetch new prices; meanwhile it shows "Loading, Please Wait...".
+FARE_READY_JS = """([src, dest]) => {
+  const s = document.querySelector('select[name=src]'), d = document.querySelector('select[name=dest]');
+  if (!s || !d || s.value !== src || d.value !== dest) return false;
+  const text = s.closest('table').innerText;
+  return !text.includes('Loading') && text.includes('\u20b9');
 }"""
 
 # Runs inside the page: every stop of the train, from the "From" dropdown.
@@ -59,6 +73,7 @@ class Scraper:
         self._browser: Browser | None = None
         self._lock = asyncio.Lock()
         self._slots = asyncio.Semaphore(MAX_PARALLEL_PAGES)
+        self.total_timeout_s = TOTAL_TIMEOUT_S
 
     async def start(self) -> None:
         self._pw = await async_playwright().start()
@@ -83,36 +98,48 @@ class Scraper:
                 await self._launch()
             return self._browser
 
-    async def _open_trains_page(self, page: Page, src: Station, dst: Station) -> None:
+    async def _open_trains_page(self, page: Page, src: Station, dst: Station) -> bool:
+        """Open the route's train list. Returns False if etrain says there are no trains."""
         await page.goto(trains_url(src, dst), wait_until="domcontentloaded")
         try:
-            await page.wait_for_selector("tr[data-train]", timeout=PAGE_TIMEOUT_MS)
-        except PlaywrightTimeout:
-            # Either no trains on this route, or the page changed. Check for "no trains".
-            if await page.locator("table").count() > 0 and await page.locator("tr[data-train]").count() == 0:
-                return
-            raise
+            await page.wait_for_function(TRAINS_READY_JS, arg=NO_TRAINS_TEXT, timeout=PAGE_TIMEOUT_MS)
+        except PlaywrightTimeout as e:
+            # The page loaded but shows neither trains nor "no trains": layout changed or we were blocked.
+            raise ScrapeError("train list not found on etrain page") from e
+        return await page.locator("tr[data-train]").count() > 0
 
     async def _with_page(self, work):
         """Open a fresh tab, run `work(page)`, always close the tab; map errors."""
-        async with self._slots:
-            browser = await self._browser_ok()
-            context = await browser.new_context()
-            try:
-                page = await context.new_page()
-                page.set_default_timeout(PAGE_TIMEOUT_MS)
-                await page.route("**/*", _block_heavy)
-                return await work(page)
-            except PlaywrightTimeout as e:
-                raise ScrapeTimeout(str(e)) from e
-            except PlaywrightError as e:
-                raise ScrapeError(str(e)) from e
-            finally:
-                await context.close()
+        try:
+            # One deadline for everything, including waiting for a free tab.
+            async with asyncio.timeout(self.total_timeout_s):
+                async with self._slots:
+                    context = None
+                    try:
+                        browser = await self._browser_ok()
+                        context = await browser.new_context()
+                        page = await context.new_page()
+                        await self._prepare_page(page)
+                        return await work(page)
+                    finally:
+                        if context is not None:
+                            await context.close()
+        except (TimeoutError, PlaywrightTimeout) as e:
+            raise ScrapeTimeout(str(e) or "took too long") from e
+        except PlaywrightError as e:
+            raise ScrapeError(str(e)) from e
+        except (ValueError, KeyError, TypeError) as e:
+            # Data on the page didn't have the shape we expect.
+            raise ScrapeError(f"unexpected page data: {e!r}") from e
+
+    async def _prepare_page(self, page: Page) -> None:
+        page.set_default_timeout(PAGE_TIMEOUT_MS)
+        await page.route("**/*", _block_heavy)
 
     async def get_trains(self, src: Station, dst: Station) -> list[dict]:
         async def work(page: Page) -> list[dict]:
-            await self._open_trains_page(page, src, dst)
+            if not await self._open_trains_page(page, src, dst):
+                return []
             raws = await page.eval_on_selector_all(
                 "tr[data-train]", "rows => rows.map(r => r.getAttribute('data-train'))"
             )
@@ -122,7 +149,8 @@ class Scraper:
 
     async def get_fare(self, src: Station, dst: Station, train_no: str) -> dict:
         async def work(page: Page) -> dict:
-            await self._open_trains_page(page, src, dst)
+            if not await self._open_trains_page(page, src, dst):
+                raise TrainNotOnRoute(train_no)
             row = page.locator(f"tr[data-train*='\"num\":\"{train_no}\"']").first
             if await row.count() == 0:
                 raise TrainNotOnRoute(train_no)
@@ -136,11 +164,11 @@ class Scraper:
             for name, code in (("src", src.code), ("dest", dst.code)):
                 select = page.locator(f"select[name={name}]")
                 if await select.input_value() != code:
-                    try:
-                        await select.select_option(code, timeout=3000)
-                    except PlaywrightTimeout as e:
-                        raise TrainNotOnRoute(f"{train_no} does not stop at {code}") from e
-            await page.wait_for_timeout(500)  # fare is recalculated by page JS
+                    if await select.locator(f"option[value='{code}']").count() == 0:
+                        raise TrainNotOnRoute(f"{train_no} does not stop at {code}")
+                    await select.select_option(code)
+            # Wait until etrain has fetched and drawn the prices for exactly these stations.
+            await page.wait_for_function(FARE_READY_JS, arg=[src.code, dst.code])
 
             distance, fares = parse_fare_table(await page.evaluate(READ_FARE_TABLE_JS))
             if not fares:
