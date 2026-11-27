@@ -129,5 +129,5 @@ That is fine for a learning project; a public app would need real user auth.
 - Data comes from a third-party site whose layout can change at any time; if it does,
   the API returns 502 and the selectors in `scraper.py` need updating.
 - Station search matches etrain's spellings (e.g. "BANGAON JN", so typing "bongaon" won't
-  find it, but "bang" or the code "BNJ" will).
+  find it; type "bangaon" or the code "BNJ". Short prefixes like "bang" show only the first 10 matches).
 - Fares are for 1 adult, General quota. Always confirm on IRCTC before travelling.
