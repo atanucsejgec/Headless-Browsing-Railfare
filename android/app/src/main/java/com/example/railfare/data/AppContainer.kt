@@ -10,7 +10,8 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 
-private val json = Json { ignoreUnknownKeys = true }
+/** JSON settings shared by Retrofit and error parsing. Unknown fields are ignored so the backend can add fields safely. */
+internal val apiJson = Json { ignoreUnknownKeys = true }
 
 /**
  * Builds the objects the app needs, once. A tiny hand-written replacement for
@@ -30,7 +31,7 @@ class AppContainer(baseUrl: String, apiKey: String) {
     val api: FareApi = Retrofit.Builder()
         .baseUrl(if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/")
         .client(client)
-        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .addConverterFactory(apiJson.asConverterFactory("application/json".toMediaType()))
         .build()
         .create(FareApi::class.java)
 }
@@ -39,7 +40,7 @@ class AppContainer(baseUrl: String, apiKey: String) {
 fun errorMessage(t: Throwable): String = when (t) {
     is HttpException -> {
         val body = t.response()?.errorBody()?.string()
-        val parsed = body?.let { runCatching { json.decodeFromString<ApiErrorBody>(it) }.getOrNull() }
+        val parsed = body?.let { runCatching { apiJson.decodeFromString<ApiErrorBody>(it) }.getOrNull() }
         parsed?.message ?: "Server error (${t.code()})"
     }
     is SocketTimeoutException -> "The server took too long to answer. Please try again."
