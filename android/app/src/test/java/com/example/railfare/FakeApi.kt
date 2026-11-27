@@ -19,9 +19,11 @@ val FARE = FareResponse(TrainRef("33812", "BNJ SDAH LOCAL"), 79,
 class FakeApi : FareApi {
     val stationQueries = mutableListOf<String>()
     var failWith: Throwable? = null
+    var stationsDelayMs = 0L
 
     override suspend fun stations(q: String): List<Station> {
         stationQueries += q
+        if (stationsDelayMs > 0) kotlinx.coroutines.delay(stationsDelayMs)
         failWith?.let { throw it }
         return listOf(BNJ, SDAH).filter { it.name.contains(q, ignoreCase = true) || it.code.startsWith(q, true) }
     }

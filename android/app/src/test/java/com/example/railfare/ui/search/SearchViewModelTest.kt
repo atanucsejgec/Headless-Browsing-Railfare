@@ -83,4 +83,28 @@ class SearchViewModelTest {
         advanceTimeBy(301); runCurrent()
         assertTrue(vm.state.value.fromSuggestions.isEmpty())
     }
+
+    @Test fun lateResultDoesNotLandAfterSwap() = runTest(dispatcher) {
+        api.stationsDelayMs = 100
+        val vm = SearchViewModel(api)
+        vm.onFromQuery("ba")
+        advanceTimeBy(350); runCurrent()   // request is in flight
+        vm.swap()
+        advanceTimeBy(500); runCurrent()
+        assertTrue(vm.state.value.fromSuggestions.isEmpty())
+        assertTrue(vm.state.value.toSuggestions.isEmpty())
+    }
+
+    @Test fun typingMoreDoesNotFlashEmptySuggestions() = runTest(dispatcher) {
+        val vm = SearchViewModel(api)
+        vm.onFromQuery("ba")
+        advanceTimeBy(301); runCurrent()
+        assertEquals(listOf(BNJ), vm.state.value.fromSuggestions)
+        api.stationsDelayMs = 100
+        vm.onFromQuery("ban")
+        advanceTimeBy(350); runCurrent()   // "ban" request in flight
+        vm.onFromQuery("bang")             // cancels it
+        runCurrent()
+        assertEquals(listOf(BNJ), vm.state.value.fromSuggestions)
+    }
 }

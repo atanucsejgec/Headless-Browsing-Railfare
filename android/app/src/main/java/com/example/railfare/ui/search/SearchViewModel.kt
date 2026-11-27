@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.railfare.data.FareApi
 import com.example.railfare.data.Station
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +58,9 @@ class SearchViewModel(private val api: FareApi) : ViewModel() {
     }
 
     fun swap() {
+        // A lookup still running belongs to the old field; drop it.
+        fromJob?.cancel()
+        toJob?.cancel()
         _state.update {
             it.copy(from = it.to, to = it.from, fromQuery = it.toQuery, toQuery = it.fromQuery,
                 fromSuggestions = emptyList(), toSuggestions = emptyList())
@@ -71,7 +75,14 @@ class SearchViewModel(private val api: FareApi) : ViewModel() {
         }
         return viewModelScope.launch {
             delay(DEBOUNCE_MS)
-            show(runCatching { api.stations(text.trim()) }.getOrDefault(emptyList()))
+            val result = try {
+                api.stations(text.trim())
+            } catch (e: CancellationException) {
+                throw e // user typed again: keep the current list, don't blank it
+            } catch (e: Exception) {
+                emptyList()
+            }
+            show(result)
         }
     }
 }
