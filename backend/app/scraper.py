@@ -28,6 +28,10 @@ log = logging.getLogger(__name__)
 PAGE_TIMEOUT_MS = 20_000
 TOTAL_TIMEOUT_S = 45  # whole request, including waiting for a free tab; under the app's 60 s
 NO_TRAINS_TEXT = "No matching trains found"
+# Safeguard: a long-running Chromium slowly grows. Restart it after this many searches,
+# or when the whole server (container) uses more memory than this. Render free = 512 MB.
+RESTART_AFTER_SEARCHES = 100
+RESTART_ABOVE_BYTES = 400 * 1024 * 1024
 MAX_PARALLEL_PAGES = 2  # Render free plan has ~512 MB RAM
 BLOCKED_TYPES = {"image", "font", "media"}
 BLOCKED_HOSTS = ("google-analytics.com", "googletagmanager.com", "doubleclick.net", "googlesyndication.com")
@@ -74,6 +78,14 @@ class Scraper:
         self._lock = asyncio.Lock()
         self._slots = asyncio.Semaphore(MAX_PARALLEL_PAGES)
         self.total_timeout_s = TOTAL_TIMEOUT_S
+        self.restart_after = RESTART_AFTER_SEARCHES
+        self.restart_above_bytes = RESTART_ABOVE_BYTES
+        # Restart bookkeeping: tabs open right now, searches since last restart,
+        # and whether a restart is waiting for open tabs to finish.
+        self._cond = asyncio.Condition()
+        self._active = 0
+        self._uses = 0
+        self._restarting = False
 
     async def start(self) -> None:
         self._pw = await async_playwright().start()
@@ -108,12 +120,53 @@ class Scraper:
             raise ScrapeError("train list not found on etrain page") from e
         return await page.locator("tr[data-train]").count() > 0
 
+    def _memory_used(self) -> int | None:
+        """Memory used by this whole container (Python + Chromium), or None if unknown."""
+        return container_memory_bytes()
+
+    def _needs_restart(self) -> bool:
+        if self._uses >= self.restart_after:
+            return True
+        used = self._memory_used()
+        return used is not None and used > self.restart_above_bytes
+
+    async def _restart_browser(self) -> None:
+        log.info("restarting browser after %d searches (memory %s bytes)", self._uses, self._memory_used())
+        old, self._browser = self._browser, None
+        try:
+            if old is not None:
+                await old.close()
+            await self._launch()
+        except Exception:
+            # Leave _browser as None; _browser_ok() will try again on the next search.
+            log.exception("browser restart failed")
+        self._uses = 0
+
+    async def _enter(self) -> None:
+        async with self._cond:
+            # While a restart is pending, new searches wait for it.
+            await self._cond.wait_for(lambda: not self._restarting)
+            self._active += 1
+
+    async def _leave(self) -> None:
+        async with self._cond:
+            self._active -= 1
+            self._uses += 1
+            if not self._restarting and self._needs_restart():
+                self._restarting = True
+            # The last open tab to finish performs the restart.
+            if self._restarting and self._active == 0:
+                await self._restart_browser()
+                self._restarting = False
+                self._cond.notify_all()
+
     async def _with_page(self, work):
         """Open a fresh tab, run `work(page)`, always close the tab; map errors."""
         try:
             # One deadline for everything, including waiting for a free tab.
             async with asyncio.timeout(self.total_timeout_s):
                 async with self._slots:
+                    await self._enter()
                     context = None
                     try:
                         browser = await self._browser_ok()
@@ -124,6 +177,8 @@ class Scraper:
                     finally:
                         if context is not None:
                             await context.close()
+                        # shield: even if this request timed out, the bookkeeping must finish.
+                        await asyncio.shield(self._leave())
         except (TimeoutError, PlaywrightTimeout) as e:
             raise ScrapeTimeout(str(e) or "took too long") from e
         except PlaywrightError as e:
@@ -183,6 +238,31 @@ class Scraper:
             }
 
         return await self._with_page(work)
+
+
+def container_memory_bytes() -> int | None:
+    """Read the container's memory use from Linux cgroups (what Render's limit counts).
+
+    Page cache that the kernel can drop on its own ("inactive_file") is not counted.
+    Returns None outside a container or on systems without cgroups.
+    """
+    try:
+        with open("/sys/fs/cgroup/memory.current") as f:  # cgroup v2
+            used = int(f.read())
+        with open("/sys/fs/cgroup/memory.stat") as f:
+            for line in f:
+                key, _, value = line.partition(" ")
+                if key == "inactive_file":
+                    used -= int(value)
+                    break
+        return used
+    except (OSError, ValueError):
+        pass
+    try:
+        with open("/sys/fs/cgroup/memory/memory.usage_in_bytes") as f:  # cgroup v1
+            return int(f.read())
+    except (OSError, ValueError):
+        return None
 
 
 async def _block_heavy(route) -> None:

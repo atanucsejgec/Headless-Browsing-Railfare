@@ -79,3 +79,16 @@ async def test_route_with_no_trains_is_empty_list_quickly(scraper):
     trains = await scraper.get_trains(Station("AA", "ATARIA"), Station("AAY", "ARALVAYMOZHI"))
     assert trains == []
     assert time.monotonic() - t < 15
+
+
+async def test_real_browser_restart_between_searches():
+    s = Scraper()
+    s.restart_after = 1
+    await s.start()
+    try:
+        first = s._browser
+        assert await s.get_trains(BNJ, SDAH)
+        assert s._browser is not first and not first.is_connected()
+        assert await s.get_trains(BNJ, SDAH)  # works on the fresh browser
+    finally:
+        await s.stop()

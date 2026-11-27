@@ -31,6 +31,11 @@ so it is downloaded once with `httpx` and searched in memory (`backend/app/stati
 One Chromium is started with the server and reused; every request gets its own tab,
 which is closed afterwards. At most 2 tabs run at once, and images/fonts/analytics are
 blocked, so it fits in Render's free 512 MB (measured ≈180 MB in Docker).
+As a safeguard against slow memory growth, Chromium is restarted after 100 searches,
+or when the container uses more than 400 MB (read from Linux cgroups). The restart
+waits for searches in progress to finish and takes about a second. Both limits are at
+the top of `scraper.py`. Measured with 10 simultaneous users: peak ≈310 MB, back to
+≈175 MB right after.
 Results are cached (trains 6 h, fares 24 h) so repeat taps are instant and etrain
 isn't hammered.
 
